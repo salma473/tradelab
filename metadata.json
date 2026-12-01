@@ -1,0 +1,6 @@
+{
+  "name": "TradeLab",
+  "description": "A beginner-friendly virtual trading simulator game with 60-second market rounds, safety stop-loss training, news rumor traps, and lab progression.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
