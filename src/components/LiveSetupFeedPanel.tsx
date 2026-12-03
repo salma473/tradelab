@@ -82,6 +82,9 @@ function getCategoryShortLabel(category: SetupAlertItem['category']): string {
   if (category === 'crypto') return 'Spot';
   if (category === 'futures') return 'Futures .P';
   if (category === 'forex') return 'Forex';
+  if (category === 'nse') return 'NSE';
+  if (category === 'bse') return 'BSE';
+  if (category === 'mcx') return 'MCX';
   if (category === 'commodity') return 'Commodity';
   return 'Index';
 }
@@ -120,7 +123,14 @@ export const LiveSetupFeedPanel: React.FC<LiveSetupFeedPanelProps> = ({
       return item.category === 'crypto' || item.category === 'futures';
     }
     if (activeFilter === 'forex_gold') {
-      return item.category === 'forex' || item.category === 'commodity' || item.category === 'index';
+      return (
+        item.category === 'forex' ||
+        item.category === 'commodity' ||
+        item.category === 'index' ||
+        item.category === 'nse' ||
+        item.category === 'bse' ||
+        item.category === 'mcx'
+      );
     }
     return true;
   });
@@ -134,7 +144,9 @@ export const LiveSetupFeedPanel: React.FC<LiveSetupFeedPanelProps> = ({
       ? 'Crypto'
       : selectedPair.category === 'forex'
       ? 'Forex'
-      : selectedPair.category === 'index'
+      : selectedPair.category === 'index' ||
+        selectedPair.category === 'nse' ||
+        selectedPair.category === 'bse'
       ? 'Indices'
       : 'Gold';
 

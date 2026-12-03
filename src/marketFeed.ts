@@ -359,11 +359,128 @@ export const MARKET_PAIRS: Record<PairId, MarketPairConfig> = {
     tvSymbol: 'CAPITALCOM:US500',
     fallbackRefPrice: 6032.0,
   },
+
+  // Indian Equities & Indices — NSE (4)
+  'NIFTY 50': {
+    id: 'NIFTY 50',
+    shortName: 'NIFTY 50',
+    label: 'NSE Nifty 50 Index',
+    category: 'nse',
+    decimals: 2,
+    priceStep: 25,
+    tickSize: 0.05,
+    currency: 'INR',
+    tvSymbol: 'NSE:NIFTY',
+    fallbackRefPrice: 24350.0,
+  },
+  BANKNIFTY: {
+    id: 'BANKNIFTY',
+    shortName: 'BANKNIFTY',
+    label: 'NSE Bank Nifty Index',
+    category: 'nse',
+    decimals: 2,
+    priceStep: 50,
+    tickSize: 0.05,
+    currency: 'INR',
+    tvSymbol: 'NSE:BANKNIFTY',
+    fallbackRefPrice: 52180.0,
+  },
+  RELIANCE: {
+    id: 'RELIANCE',
+    shortName: 'RELIANCE',
+    label: 'Reliance Industries (NSE)',
+    category: 'nse',
+    decimals: 2,
+    priceStep: 5,
+    tickSize: 0.05,
+    currency: 'INR',
+    tvSymbol: 'NSE:RELIANCE',
+    fallbackRefPrice: 1305.5,
+  },
+  HDFCBANK: {
+    id: 'HDFCBANK',
+    shortName: 'HDFCBANK',
+    label: 'HDFC Bank Ltd (NSE)',
+    category: 'nse',
+    decimals: 2,
+    priceStep: 5,
+    tickSize: 0.05,
+    currency: 'INR',
+    tvSymbol: 'NSE:HDFCBANK',
+    fallbackRefPrice: 1792.4,
+  },
+
+  // Indian Benchmark — BSE (1)
+  SENSEX: {
+    id: 'SENSEX',
+    shortName: 'SENSEX',
+    label: 'BSE Sensex 30 Index',
+    category: 'bse',
+    decimals: 2,
+    priceStep: 50,
+    tickSize: 0.05,
+    currency: 'INR',
+    tvSymbol: 'BSE:SENSEX',
+    fallbackRefPrice: 80140.0,
+  },
+
+  // Indian Commodities — MCX (4)
+  'MCX GOLD': {
+    id: 'MCX GOLD',
+    shortName: 'MCX GOLD',
+    label: 'MCX Gold Futures (10g)',
+    category: 'mcx',
+    decimals: 0,
+    priceStep: 100,
+    tickSize: 1,
+    currency: 'INR',
+    tvSymbol: 'MCX:GOLD1!',
+    fallbackRefPrice: 76480,
+  },
+  'MCX SILVER': {
+    id: 'MCX SILVER',
+    shortName: 'MCX SILVER',
+    label: 'MCX Silver Futures (1kg)',
+    category: 'mcx',
+    decimals: 0,
+    priceStep: 150,
+    tickSize: 1,
+    currency: 'INR',
+    tvSymbol: 'MCX:SILVER1!',
+    fallbackRefPrice: 91250,
+  },
+  'MCX CRUDEOIL': {
+    id: 'MCX CRUDEOIL',
+    shortName: 'CRUDEOIL MCX',
+    label: 'MCX Crude Oil Futures',
+    category: 'mcx',
+    decimals: 0,
+    priceStep: 25,
+    tickSize: 1,
+    currency: 'INR',
+    tvSymbol: 'MCX:CRUDEOIL1!',
+    fallbackRefPrice: 5845,
+  },
+  'MCX NATURALGAS': {
+    id: 'MCX NATURALGAS',
+    shortName: 'NATGAS MCX',
+    label: 'MCX Natural Gas Futures',
+    category: 'mcx',
+    decimals: 1,
+    priceStep: 2,
+    tickSize: 0.1,
+    currency: 'INR',
+    tvSymbol: 'MCX:NATURALGAS1!',
+    fallbackRefPrice: 248.4,
+  },
 };
 
 export const PAIR_LIST: MarketPairConfig[] = Object.values(MARKET_PAIRS);
 
 export const TIMEFRAME_OPTIONS: Array<{ id: Timeframe; label: string; hint: string }> = [
+  { id: '5s', label: '5s', hint: '25 mins' },
+  { id: '15s', label: '15s', hint: '75 mins' },
+  { id: '30s', label: '30s', hint: '2.5 hours' },
   { id: '1m', label: '1m', hint: '5 hours' },
   { id: '5m', label: '5m', hint: '25 hours' },
   { id: '15m', label: '15m', hint: '3 days' },
@@ -372,7 +489,10 @@ export const TIMEFRAME_OPTIONS: Array<{ id: Timeframe; label: string; hint: stri
   { id: '1d', label: '1D', hint: '300 days' },
 ];
 
-const TF_MS_MAP: Record<Timeframe, number> = {
+export const TF_MS_MAP: Record<Timeframe, number> = {
+  '5s': 5_000,
+  '15s': 15_000,
+  '30s': 30_000,
   '1m': 60_000,
   '5m': 5 * 60_000,
   '15m': 15 * 60_000,
@@ -381,7 +501,32 @@ const TF_MS_MAP: Record<Timeframe, number> = {
   '1d': 24 * 60 * 60_000,
 };
 
+export function isSubMinuteTimeframe(tf: Timeframe): boolean {
+  return tf === '5s' || tf === '15s' || tf === '30s';
+}
+
+export function snapPairPrice(price: number, pair: MarketPairConfig): number {
+  const safe = Math.max(0, price);
+  if (pair.tickSize && pair.tickSize > 0) {
+    const snapped = Math.round(safe / pair.tickSize) * pair.tickSize;
+    return Number(snapped.toFixed(pair.decimals));
+  }
+  return Number(safe.toFixed(pair.decimals));
+}
+
 export function formatPairPrice(price: number, pair: MarketPairConfig): string {
+  const isInr =
+    pair.currency === 'INR' ||
+    pair.category === 'nse' ||
+    pair.category === 'bse' ||
+    pair.category === 'mcx';
+  if (isInr) {
+    const formattedInr = price.toLocaleString('en-IN', {
+      minimumFractionDigits: pair.decimals,
+      maximumFractionDigits: pair.decimals,
+    });
+    return `₹${formattedInr}`;
+  }
   const formatted = price.toLocaleString('en-US', {
     minimumFractionDigits: pair.decimals,
     maximumFractionDigits: pair.decimals,
@@ -419,8 +564,7 @@ function createPrng(seed: number) {
 }
 
 /**
- * Generates deterministic, market-realistic 300-bar multi-day candles for pairs without a direct
- * CORS-open REST endpoint (Indices, WTI Crude, Silver fallback, or offline backup).
+ * Generates deterministic, market-realistic multi-bar candles for simulated pairs, sub-minute warm-up, or offline backup.
  */
 function generateSimulatedHistory(pair: MarketPairConfig, timeframe: Timeframe, limit = 300): Candle[] {
   const stepMs = TF_MS_MAP[timeframe];
@@ -430,7 +574,13 @@ function generateSimulatedHistory(pair: MarketPairConfig, timeframe: Timeframe, 
 
   const base = pair.fallbackRefPrice;
   const volScale =
-    timeframe === '1m'
+    timeframe === '5s'
+      ? 0.00022
+      : timeframe === '15s'
+      ? 0.00036
+      : timeframe === '30s'
+      ? 0.0005
+      : timeframe === '1m'
       ? 0.0007
       : timeframe === '5m'
       ? 0.0014
@@ -449,23 +599,26 @@ function generateSimulatedHistory(pair: MarketPairConfig, timeframe: Timeframe, 
   for (let i = 0; i < limit; i++) {
     const tMs = startMs + i * stepMs;
     const wave =
-      Math.sin(i * 0.08 + (hashSeed(pair.id) % 7)) * 0.0014 +
-      Math.cos(i * 0.21) * 0.0008;
+      Math.sin(i * 0.08 + (hashSeed(pair.id) % 7)) * (volScale * 1.4) +
+      Math.cos(i * 0.21) * (volScale * 0.8);
     const pullToBase = ((base - price) / base) * 0.03;
     const impulse = (rng() - 0.485) * volScale;
-    const open = Number(price.toFixed(pair.decimals));
+    const open = snapPairPrice(price, pair);
     const nextCloseRaw = Math.max(base * 0.65, price * (1 + wave + pullToBase + impulse));
-    const close = Number(nextCloseRaw.toFixed(pair.decimals));
+    const close = snapPairPrice(nextCloseRaw, pair);
     const wickUp = Math.abs(rng()) * volScale * 0.55 * price;
     const wickDn = Math.abs(rng()) * volScale * 0.55 * price;
-    const high = Number((Math.max(open, close) + wickUp).toFixed(pair.decimals));
-    const low = Number(Math.max(base * 0.5, Math.min(open, close) - wickDn).toFixed(pair.decimals));
+    const high = snapPairPrice(Math.max(open, close) + wickUp, pair);
+    const low = snapPairPrice(Math.max(base * 0.5, Math.min(open, close) - wickDn), pair);
 
     const bodyPct = Math.abs(close - open) / Math.max(0.0001, price);
     const rangePct = Math.max(0.0002, (high - low) / Math.max(0.0001, price));
     const simVol = Number((120 + (rangePct / volScale) * 280 + rng() * 190).toFixed(2));
     const closePos = high > low ? (close - low) / (high - low) : 0.5;
-    const buyBias = Math.min(0.84, Math.max(0.16, 0.28 + closePos * 0.44 + (close >= open ? 0.06 : -0.06) + bodyPct * 2));
+    const buyBias = Math.min(
+      0.84,
+      Math.max(0.16, 0.28 + closePos * 0.44 + (close >= open ? 0.06 : -0.06) + bodyPct * 2)
+    );
     const simBuyVol = Number((simVol * buyBias).toFixed(2));
 
     candles.push({
@@ -484,6 +637,71 @@ function generateSimulatedHistory(pair: MarketPairConfig, timeframe: Timeframe, 
   }
 
   return candles;
+}
+
+function expand1mCandlesToSubMinute(
+  oneMinCandles: Candle[],
+  pair: MarketPairConfig,
+  timeframe: Timeframe,
+  targetBars = 240
+): Candle[] {
+  const stepMs = TF_MS_MAP[timeframe];
+  const subsPerMin = Math.max(2, Math.round(60_000 / stepMs));
+  const out: Candle[] = [];
+  const rng = createPrng(hashSeed(`${pair.id}-${timeframe}-sub`));
+  const neededMins = Math.ceil(targetBars / subsPerMin) + 2;
+  const slice = oneMinCandles.slice(-neededMins);
+
+  slice.forEach((mBar) => {
+    const startT = Math.floor(mBar.timeMs / 60_000) * 60_000;
+    const totalVol = mBar.volume ?? 180;
+    const totalBuyRatio =
+      mBar.volume && mBar.volume > 0 && mBar.buyVolume !== undefined
+        ? mBar.buyVolume / mBar.volume
+        : mBar.close >= mBar.open
+        ? 0.58
+        : 0.42;
+
+    let prevC = mBar.open;
+    for (let s = 0; s < subsPerMin; s++) {
+      const subTime = startT + s * stepMs;
+      if (subTime > Date.now()) break;
+      const fracEnd = (s + 1) / subsPerMin;
+      const anchor = mBar.open + (mBar.close - mBar.open) * fracEnd;
+      const jitter = (rng() - 0.5) * Math.max(pair.priceStep * 0.08, (mBar.high - mBar.low) * 0.35);
+      const rawClose = s === subsPerMin - 1 ? mBar.close : Math.min(mBar.high, Math.max(mBar.low, anchor + jitter));
+      const open = snapPairPrice(prevC, pair);
+      const close = snapPairPrice(rawClose, pair);
+      const microWick = Math.max(pair.tickSize ?? 0, (mBar.high - mBar.low) * 0.14 * rng());
+      const high = snapPairPrice(Math.min(mBar.high, Math.max(open, close) + microWick), pair);
+      const low = snapPairPrice(Math.max(mBar.low, Math.min(open, close) - microWick), pair);
+      const subVol = Number((totalVol / subsPerMin * (0.7 + rng() * 0.6)).toFixed(2));
+      const subBuy = Number(
+        (subVol * Math.min(0.85, Math.max(0.15, totalBuyRatio + (close >= open ? 0.08 : -0.08)))).toFixed(2)
+      );
+
+      out.push({
+        index: out.length,
+        timeMs: subTime,
+        closeTimeMs: subTime + stepMs - 1,
+        open,
+        high,
+        low,
+        close,
+        isClosed: subTime + stepMs <= Date.now(),
+        volume: subVol,
+        buyVolume: subBuy,
+      });
+      prevC = close;
+    }
+  });
+
+  const trimmed = out.slice(-targetBars).map((c, idx, arr) => ({
+    ...c,
+    index: idx,
+    isClosed: idx < arr.length - 1,
+  }));
+  return trimmed;
 }
 
 export interface LiveHistoryResult {
@@ -565,7 +783,7 @@ function getCryptoCompareEndpoint(
   timeframe: Timeframe,
   limit = 260
 ): { url: string; stepMs: number } {
-  if (timeframe === '1m') {
+  if (timeframe === '5s' || timeframe === '15s' || timeframe === '30s' || timeframe === '1m') {
     return {
       url: `https://min-api.cryptocompare.com/data/v2/histominute?fsym=${fsym}&tsym=${tsym}&limit=${limit}&aggregate=1`,
       stepMs: 60_000,
@@ -646,33 +864,132 @@ async function fetchCryptoCompareKlines(
   }
 }
 
+async function fetchBinance1sAggregatedSubMinute(
+  symbol: string,
+  pair: MarketPairConfig,
+  timeframe: Timeframe
+): Promise<Candle[] | null> {
+  const stepMs = TF_MS_MAP[timeframe];
+  const endpoints = [
+    `https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=1s&limit=1000`,
+    `https://data-api.binance.vision/api/v3/klines?symbol=${symbol}&interval=1s&limit=1000`,
+  ];
+  for (const url of endpoints) {
+    try {
+      const res = await fetchWithTimeout(url, 3200);
+      if (!res.ok) continue;
+      const rows = (await res.json()) as Array<
+        [number, string, string, string, string, string, number, string?, number?, string?]
+      >;
+      if (!Array.isArray(rows) || rows.length < 20) continue;
+
+      const buckets = new Map<number, Candle>();
+      rows.forEach((row) => {
+        const t = row[0];
+        const bOpen = Math.floor(t / stepMs) * stepMs;
+        const o = snapPairPrice(parseFloat(row[1]), pair);
+        const h = snapPairPrice(parseFloat(row[2]), pair);
+        const l = snapPairPrice(parseFloat(row[3]), pair);
+        const c = snapPairPrice(parseFloat(row[4]), pair);
+        const v = row[5] ? parseFloat(row[5]) : 0;
+        const bv = row[9] ? parseFloat(row[9]) : v * 0.5;
+        const existing = buckets.get(bOpen);
+        if (!existing) {
+          buckets.set(bOpen, {
+            index: 0,
+            timeMs: bOpen,
+            closeTimeMs: bOpen + stepMs - 1,
+            open: o,
+            high: h,
+            low: l,
+            close: c,
+            isClosed: false,
+            volume: v,
+            buyVolume: bv,
+          });
+        } else {
+          existing.high = Math.max(existing.high, h);
+          existing.low = Math.min(existing.low, l);
+          existing.close = c;
+          existing.volume = Number(((existing.volume ?? 0) + v).toFixed(4));
+          existing.buyVolume = Number(((existing.buyVolume ?? 0) + bv).toFixed(4));
+        }
+      });
+
+      const sorted = [...buckets.values()].sort((a, b) => a.timeMs - b.timeMs);
+      if (sorted.length >= 12) {
+        return sorted.map((c, idx) => ({
+          ...c,
+          index: idx,
+          isClosed: idx < sorted.length - 1,
+        }));
+      }
+    } catch {
+      // Try next endpoint
+    }
+  }
+  return null;
+}
+
 export async function fetchRealHistoricalCandles(
   pairId: PairId,
   timeframe: Timeframe
 ): Promise<LiveHistoryResult> {
   const pair = MARKET_PAIRS[pairId];
+  const subMin = isSubMinuteTimeframe(timeframe);
+  const fetchTf: Timeframe = subMin ? '1m' : timeframe;
 
-  // 1. Binance Futures / Spot Public REST API (300 candles spanning multi-day/week history)
+  // 1. Binance Futures / Spot Public REST API
   if (pair.binanceFuturesSymbol) {
     const futRes = await fetchBinanceKlines(
       pair.binanceFuturesSymbol,
-      timeframe,
+      fetchTf,
       pair.decimals,
       true,
-      300
+      subMin ? 90 : 300
     );
-    if (futRes) return { ...futRes, isSimulated: false, freshness: 'live_stream' };
+    if (futRes) {
+      if (subMin) {
+        const baseSub = expand1mCandlesToSubMinute(futRes.candles, pair, timeframe, 220);
+        const real1s = await fetchBinance1sAggregatedSubMinute(
+          pair.binanceSymbol ?? pair.binanceFuturesSymbol,
+          pair,
+          timeframe
+        );
+        const merged = mergeSubMinuteTail(baseSub, real1s);
+        return {
+          candles: merged,
+          sourceName: `Binance Futures ${timeframe} Live`,
+          isSimulated: false,
+          freshness: 'live_stream',
+        };
+      }
+      return { ...futRes, isSimulated: false, freshness: 'live_stream' };
+    }
   }
 
   if (pair.binanceSymbol) {
     const spotRes = await fetchBinanceKlines(
       pair.binanceSymbol,
-      timeframe,
+      fetchTf,
       pair.decimals,
       false,
-      300
+      subMin ? 90 : 300
     );
-    if (spotRes) return { ...spotRes, isSimulated: false, freshness: 'live_stream' };
+    if (spotRes) {
+      if (subMin) {
+        const baseSub = expand1mCandlesToSubMinute(spotRes.candles, pair, timeframe, 220);
+        const real1s = await fetchBinance1sAggregatedSubMinute(pair.binanceSymbol, pair, timeframe);
+        const merged = mergeSubMinuteTail(baseSub, real1s);
+        return {
+          candles: merged,
+          sourceName: `Binance ${timeframe} Live Stream`,
+          isSimulated: false,
+          freshness: 'live_stream',
+        };
+      }
+      return { ...spotRes, isSimulated: false, freshness: 'live_stream' };
+    }
   }
 
   // 2. CryptoCompare Multi-Day History for Forex / Gold / Silver / Crypto fallback
@@ -684,8 +1001,13 @@ export async function fetchRealHistoricalCandles(
     const tsym =
       pair.category === 'crypto' || pair.category === 'futures' ? 'USD' : pair.fxQuote ?? 'USD';
 
-    const ccRes = await fetchCryptoCompareKlines(fsym, tsym, timeframe, pair.decimals);
-    if (ccRes) return { ...ccRes, isSimulated: false, freshness: 'snapshot_poll' };
+    const ccRes = await fetchCryptoCompareKlines(fsym, tsym, fetchTf, pair.decimals);
+    if (ccRes) {
+      const finalCandles = subMin
+        ? expand1mCandlesToSubMinute(ccRes.candles, pair, timeframe, 200)
+        : ccRes.candles;
+      return { candles: finalCandles, sourceName: ccRes.sourceName, isSimulated: false, freshness: 'snapshot_poll' };
+    }
   }
 
   // 3. Frankfurter Multi-Day FX History for Forex pairs
@@ -733,13 +1055,33 @@ export async function fetchRealHistoricalCandles(
     }
   }
 
-  // 4. Clean Simulated Multi-Day Practice Feed (for Indices, WTI Oil, or offline fallback)
+  // 4. Clean Simulated Multi-Day / Sub-Minute Practice Feed (NSE, BSE, MCX, Indices, WTI Oil, offline fallback)
+  const simLabel =
+    pair.category === 'nse'
+      ? 'NSE Sim Feed (Practice)'
+      : pair.category === 'bse'
+      ? 'BSE Sim Feed (Practice)'
+      : pair.category === 'mcx'
+      ? 'MCX Sim Feed (Practice)'
+      : 'Sim Feed (Practice Backup)';
   return {
-    candles: generateSimulatedHistory(pair, timeframe, 300),
-    sourceName: 'Sim Feed (Practice Backup)',
+    candles: generateSimulatedHistory(pair, timeframe, subMin ? 220 : 300),
+    sourceName: simLabel,
     isSimulated: true,
     freshness: 'simulated',
   };
+}
+
+function mergeSubMinuteTail(baseSub: Candle[], real1s: Candle[] | null): Candle[] {
+  if (!real1s || real1s.length === 0) return baseSub;
+  const firstRealT = real1s[0].timeMs;
+  const prefix = baseSub.filter((c) => c.timeMs < firstRealT);
+  const combined = [...prefix, ...real1s].slice(-240);
+  return combined.map((c, idx, arr) => ({
+    ...c,
+    index: idx,
+    isClosed: idx < arr.length - 1,
+  }));
 }
 
 export async function fetchLiveWatchlistTickers(): Promise<Record<PairId, WatchlistTicker>> {
@@ -753,17 +1095,32 @@ export async function fetchLiveWatchlistTickers(): Promise<Record<PairId, Watchl
     const high24 = Math.max(...sim.map((c) => c.high));
     const low24 = Math.min(...sim.map((c) => c.low));
     const pct = first.open > 0 ? Number((((last.close - first.open) / first.open) * 100).toFixed(2)) : 0;
-    const isDefaultSim = p.category === 'index' || p.id === 'WTI/USD' || p.id === 'XAG/USD';
+    const isDefaultSim =
+      p.category === 'index' ||
+      p.category === 'nse' ||
+      p.category === 'bse' ||
+      p.category === 'mcx' ||
+      p.id === 'WTI/USD' ||
+      p.id === 'XAG/USD';
 
     result[p.id] = {
       pairId: p.id,
       price: last ? last.close : p.fallbackRefPrice,
       change24hPct: pct,
-      high24h: Number(high24.toFixed(p.decimals)),
-      low24h: Number(low24.toFixed(p.decimals)),
+      high24h: snapPairPrice(high24, p),
+      low24h: snapPairPrice(low24, p),
       status: isDefaultSim ? 'sim' : 'loading',
       freshness: isDefaultSim ? 'simulated' : 'snapshot_poll',
-      source: isDefaultSim ? 'Sim Practice Feed' : 'Connecting...',
+      source:
+        p.category === 'nse'
+          ? 'NSE Sim Practice'
+          : p.category === 'bse'
+          ? 'BSE Sim Practice'
+          : p.category === 'mcx'
+          ? 'MCX Sim Practice'
+          : isDefaultSim
+          ? 'Sim Practice Feed'
+          : 'Connecting...',
       updatedAtMs: nowMs,
     };
   });
@@ -1037,73 +1394,214 @@ export function subscribeLiveMarketStream(
   let wsIndex = 0;
 
   const stepMs = TF_MS_MAP[timeframe];
+  const subMin = isSubMinuteTimeframe(timeframe);
   let simCandle = initialLastCandle ? { ...initialLastCandle } : null;
+  let aggBucketCandle: Candle | null = initialLastCandle ? { ...initialLastCandle } : null;
   let simStepCount = 0;
+  let aggRollTimer: number | null = null;
+  let wsWatchdogTimer: number | null = null;
+  let wsHasOpened = false;
+  let simFallbackActive = false;
+  let restFailCount = 0;
+
+  const stopSimTicks = () => {
+    if (simTimer !== null) {
+      window.clearInterval(simTimer);
+      simTimer = null;
+    }
+    simFallbackActive = false;
+  };
+
+  const pushSimTick = (useSmallMicroMove: boolean) => {
+    const now = Date.now();
+    const bucketOpen = Math.floor(now / stepMs) * stepMs;
+    const prevClose = simCandle ? simCandle.close : pair.fallbackRefPrice;
+    simStepCount += 1;
+    const amp = useSmallMicroMove ? 0.00024 : 0.00055;
+    const deltaPct =
+      Math.sin(simStepCount * 0.72 + hashSeed(pair.id)) * amp +
+      Math.cos(simStepCount * 1.37) * (amp * 0.65);
+    const nextClose = snapPairPrice(Math.max(pair.fallbackRefPrice * 0.6, prevClose * (1 + deltaPct)), pair);
+
+    if (!simCandle || bucketOpen > simCandle.timeMs) {
+      if (simCandle) {
+        callbacks.onCandleTick({
+          timeMs: simCandle.timeMs,
+          closeTimeMs: simCandle.closeTimeMs,
+          open: simCandle.open,
+          high: simCandle.high,
+          low: simCandle.low,
+          close: simCandle.close,
+          isClosed: true,
+          volume: simCandle.volume,
+          buyVolume: simCandle.buyVolume,
+        });
+      }
+      const volBase = Number((110 + Math.abs(deltaPct) * 80000).toFixed(2));
+      const buyRatio = nextClose >= prevClose ? 0.62 : 0.38;
+      simCandle = {
+        index: 0,
+        timeMs: bucketOpen,
+        closeTimeMs: bucketOpen + stepMs - 1,
+        open: prevClose,
+        high: Math.max(prevClose, nextClose),
+        low: Math.min(prevClose, nextClose),
+        close: nextClose,
+        isClosed: false,
+        volume: volBase,
+        buyVolume: Number((volBase * buyRatio).toFixed(2)),
+      };
+    } else {
+      const addedVol = Number(
+        (16 + (Math.abs(nextClose - simCandle.close) / Math.max(0.0001, simCandle.close)) * 18000).toFixed(2)
+      );
+      const prevVol = simCandle.volume ?? 110;
+      const prevBuy = simCandle.buyVolume ?? prevVol * 0.5;
+      const addedBuy = nextClose >= simCandle.close ? addedVol * 0.72 : addedVol * 0.28;
+      simCandle = {
+        ...simCandle,
+        high: Math.max(simCandle.high, nextClose),
+        low: Math.min(simCandle.low, nextClose),
+        close: nextClose,
+        volume: Number((prevVol + addedVol).toFixed(2)),
+        buyVolume: Number((prevBuy + addedBuy).toFixed(2)),
+      };
+    }
+
+    aggBucketCandle = simCandle;
+    callbacks.onCandleTick({
+      timeMs: simCandle.timeMs,
+      closeTimeMs: simCandle.closeTimeMs,
+      open: simCandle.open,
+      high: simCandle.high,
+      low: simCandle.low,
+      close: simCandle.close,
+      isClosed: false,
+      volume: simCandle.volume,
+      buyVolume: simCandle.buyVolume,
+    });
+  };
 
   const startSimTicks = (label = 'Sim Feed (Practice)') => {
     if (simTimer !== null || disposed) return;
-    callbacks.onStatusChange('live', label, 'simulated');
+    simFallbackActive = true;
+    if (!simCandle && aggBucketCandle) {
+      simCandle = { ...aggBucketCandle };
+    }
+    const simLabel =
+      pair.category === 'nse'
+        ? 'NSE Sim Feed (Practice)'
+        : pair.category === 'bse'
+        ? 'BSE Sim Feed (Practice)'
+        : pair.category === 'mcx'
+        ? 'MCX Sim Feed (Practice)'
+        : label;
+    callbacks.onStatusChange('live', simLabel, 'simulated');
+    const tickIntervalMs =
+      timeframe === '5s' ? 650 : timeframe === '15s' || timeframe === '30s' ? 950 : 1850;
     simTimer = window.setInterval(() => {
       if (disposed) return;
-      const now = Date.now();
-      const bucketOpen = Math.floor(now / stepMs) * stepMs;
-      const prevClose = simCandle ? simCandle.close : pair.fallbackRefPrice;
-      simStepCount += 1;
-      const deltaPct =
-        Math.sin(simStepCount * 0.7 + hashSeed(pair.id)) * 0.00055 +
-        Math.cos(simStepCount * 1.3) * 0.00035;
-      const nextClose = Number(
-        Math.max(pair.fallbackRefPrice * 0.6, prevClose * (1 + deltaPct)).toFixed(pair.decimals)
-      );
+      pushSimTick(subMin);
+    }, tickIntervalMs);
+  };
 
-      if (!simCandle || bucketOpen > simCandle.timeMs) {
-        const volBase = Number((140 + Math.abs(deltaPct) * 80000).toFixed(2));
-        const buyRatio = nextClose >= prevClose ? 0.62 : 0.38;
-        simCandle = {
-          index: 0,
-          timeMs: bucketOpen,
-          closeTimeMs: bucketOpen + stepMs - 1,
-          open: prevClose,
-          high: Math.max(prevClose, nextClose),
-          low: Math.min(prevClose, nextClose),
-          close: nextClose,
-          isClosed: false,
-          volume: volBase,
-          buyVolume: Number((volBase * buyRatio).toFixed(2)),
-        };
-      } else {
-        const addedVol = Number((22 + Math.abs(nextClose - simCandle.close) / Math.max(0.0001, simCandle.close) * 18000).toFixed(2));
-        const prevVol = simCandle.volume ?? 140;
-        const prevBuy = simCandle.buyVolume ?? prevVol * 0.5;
-        const addedBuy = nextClose >= simCandle.close ? addedVol * 0.72 : addedVol * 0.28;
-        simCandle = {
-          ...simCandle,
-          high: Math.max(simCandle.high, nextClose),
-          low: Math.min(simCandle.low, nextClose),
-          close: nextClose,
-          volume: Number((prevVol + addedVol).toFixed(2)),
-          buyVolume: Number((prevBuy + addedBuy).toFixed(2)),
-        };
+  const applyPriceToAggBucket = (
+    rawPrice: number,
+    tradeTimeMs: number,
+    qty = 0,
+    isBuyerMaker = false
+  ) => {
+    const price = snapPairPrice(rawPrice, pair);
+    const bucketOpen = Math.floor(tradeTimeMs / stepMs) * stepMs;
+    const effectiveQty = qty > 0 ? qty : 0.25;
+    const buyAdd = isBuyerMaker ? 0 : effectiveQty;
+
+    if (!aggBucketCandle || bucketOpen > aggBucketCandle.timeMs) {
+      if (aggBucketCandle) {
+        callbacks.onCandleTick({
+          timeMs: aggBucketCandle.timeMs,
+          closeTimeMs: aggBucketCandle.closeTimeMs,
+          open: aggBucketCandle.open,
+          high: aggBucketCandle.high,
+          low: aggBucketCandle.low,
+          close: aggBucketCandle.close,
+          isClosed: true,
+          volume: aggBucketCandle.volume,
+          buyVolume: aggBucketCandle.buyVolume,
+        });
       }
-
-      callbacks.onCandleTick({
-        timeMs: simCandle.timeMs,
-        closeTimeMs: simCandle.closeTimeMs,
-        open: simCandle.open,
-        high: simCandle.high,
-        low: simCandle.low,
-        close: simCandle.close,
+      const openVal = aggBucketCandle ? aggBucketCandle.close : price;
+      aggBucketCandle = {
+        index: 0,
+        timeMs: bucketOpen,
+        closeTimeMs: bucketOpen + stepMs - 1,
+        open: openVal,
+        high: Math.max(openVal, price),
+        low: Math.min(openVal, price),
+        close: price,
         isClosed: false,
-        volume: simCandle.volume,
-        buyVolume: simCandle.buyVolume,
-      });
-    }, 2200);
+        volume: Number(effectiveQty.toFixed(4)),
+        buyVolume: Number(buyAdd.toFixed(4)),
+      };
+    } else {
+      aggBucketCandle = {
+        ...aggBucketCandle,
+        high: Math.max(aggBucketCandle.high, price),
+        low: Math.min(aggBucketCandle.low, price),
+        close: price,
+        volume: Number(((aggBucketCandle.volume ?? 0) + effectiveQty).toFixed(4)),
+        buyVolume: Number(((aggBucketCandle.buyVolume ?? 0) + buyAdd).toFixed(4)),
+      };
+    }
+
+    callbacks.onCandleTick({
+      timeMs: aggBucketCandle.timeMs,
+      closeTimeMs: aggBucketCandle.closeTimeMs,
+      open: aggBucketCandle.open,
+      high: aggBucketCandle.high,
+      low: aggBucketCandle.low,
+      close: aggBucketCandle.close,
+      isClosed: false,
+      volume: aggBucketCandle.volume,
+      buyVolume: aggBucketCandle.buyVolume,
+    });
   };
 
   const pollRestSpot = async () => {
     if (disposed) return;
+    let succeeded = false;
     try {
-      if (pair.binanceFuturesSymbol) {
+      if (subMin && (pair.binanceFuturesSymbol || pair.binanceSymbol)) {
+        const sym = pair.binanceFuturesSymbol ?? pair.binanceSymbol!;
+        const priceUrls = pair.binanceFuturesSymbol
+          ? [
+              `https://fapi.binance.com/fapi/v1/ticker/price?symbol=${sym}`,
+              `https://api.binance.com/api/v3/ticker/price?symbol=${sym}`,
+            ]
+          : [
+              `https://api.binance.com/api/v3/ticker/price?symbol=${sym}`,
+              `https://data-api.binance.vision/api/v3/ticker/price?symbol=${sym}`,
+            ];
+        for (const u of priceUrls) {
+          try {
+            const res = await fetchWithTimeout(u, 2200);
+            if (!res.ok) continue;
+            const json = (await res.json()) as { price?: string };
+            const p = json?.price ? parseFloat(json.price) : NaN;
+            if (Number.isFinite(p) && p > 0) {
+              stopSimTicks();
+              applyPriceToAggBucket(p, Date.now(), 1.2, Math.random() > 0.5);
+              callbacks.onStatusChange('live', `Binance ${timeframe} Snapshot`, 'snapshot_poll');
+              succeeded = true;
+              break;
+            }
+          } catch {
+            // Try next
+          }
+        }
+      }
+
+      if (!succeeded && pair.binanceFuturesSymbol) {
         try {
           const futRes = await fetchWithTimeout(
             `https://fapi.binance.com/fapi/v1/klines?symbol=${pair.binanceFuturesSymbol}&interval=${timeframe}&limit=2`,
@@ -1114,6 +1612,7 @@ export function subscribeLiveMarketStream(
               [number, string, string, string, string, string, number, string?, number?, string?]
             >;
             if (Array.isArray(rows) && rows.length > 0) {
+              stopSimTicks();
               const last = rows[rows.length - 1];
               const vol = last[5] ? parseFloat(last[5]) : undefined;
               const buyVol = last[9] ? parseFloat(last[9]) : undefined;
@@ -1129,7 +1628,7 @@ export function subscribeLiveMarketStream(
                 buyVolume: buyVol && Number.isFinite(buyVol) ? buyVol : undefined,
               });
               callbacks.onStatusChange('live', 'Binance Futures Snapshot', 'snapshot_poll');
-              return;
+              succeeded = true;
             }
           }
         } catch {
@@ -1137,7 +1636,7 @@ export function subscribeLiveMarketStream(
         }
       }
 
-      if (pair.binanceSymbol) {
+      if (!succeeded && pair.binanceSymbol) {
         const urls = [
           `https://api.binance.com/api/v3/klines?symbol=${pair.binanceSymbol}&interval=${timeframe}&limit=2`,
           `https://data-api.binance.vision/api/v3/klines?symbol=${pair.binanceSymbol}&interval=${timeframe}&limit=2`,
@@ -1150,6 +1649,7 @@ export function subscribeLiveMarketStream(
               [number, string, string, string, string, string, number, string?, number?, string?]
             >;
             if (Array.isArray(rows) && rows.length > 0) {
+              stopSimTicks();
               const last = rows[rows.length - 1];
               const vol = last[5] ? parseFloat(last[5]) : undefined;
               const buyVol = last[9] ? parseFloat(last[9]) : undefined;
@@ -1165,7 +1665,8 @@ export function subscribeLiveMarketStream(
                 buyVolume: buyVol && Number.isFinite(buyVol) ? buyVol : undefined,
               });
               callbacks.onStatusChange('live', 'Binance REST Snapshot', 'snapshot_poll');
-              return;
+              succeeded = true;
+              break;
             }
           } catch {
             // Try next
@@ -1173,7 +1674,7 @@ export function subscribeLiveMarketStream(
         }
       }
 
-      if (pair.fxBase && pair.fxQuote) {
+      if (!succeeded && pair.fxBase && pair.fxQuote) {
         try {
           const ccRes = await fetchWithTimeout(
             `https://min-api.cryptocompare.com/data/price?fsym=${pair.fxBase}&tsyms=${pair.fxQuote}`,
@@ -1183,27 +1684,17 @@ export function subscribeLiveMarketStream(
             const json = (await ccRes.json()) as Record<string, number>;
             const price = json?.[pair.fxQuote];
             if (typeof price === 'number' && price > 0) {
-              const val = Number(price.toFixed(pair.decimals));
-              const now = Date.now();
-              const tOpen = Math.floor(now / stepMs) * stepMs;
-              callbacks.onCandleTick({
-                timeMs: tOpen,
-                closeTimeMs: tOpen + stepMs - 1,
-                open: val,
-                high: val,
-                low: val,
-                close: val,
-                isClosed: false,
-              });
+              stopSimTicks();
+              applyPriceToAggBucket(price, Date.now(), 1, false);
               callbacks.onStatusChange('live', 'CryptoCompare Snapshot FX', 'snapshot_poll');
-              return;
+              succeeded = true;
             }
           }
         } catch {
           // Try Frankfurter
         }
 
-        if (pair.fxBase !== 'XAU' && pair.fxBase !== 'XAG') {
+        if (!succeeded && pair.fxBase !== 'XAU' && pair.fxBase !== 'XAG') {
           const fxRes = await fetchWithTimeout(
             `https://api.frankfurter.app/latest?from=${pair.fxBase}&to=${pair.fxQuote}`,
             2800
@@ -1212,20 +1703,10 @@ export function subscribeLiveMarketStream(
             const json = (await fxRes.json()) as { rates?: Record<string, number> };
             const rate = json?.rates?.[pair.fxQuote];
             if (typeof rate === 'number' && rate > 0) {
-              const val = Number(rate.toFixed(pair.decimals));
-              const now = Date.now();
-              const tOpen = Math.floor(now / stepMs) * stepMs;
-              callbacks.onCandleTick({
-                timeMs: tOpen,
-                closeTimeMs: tOpen + stepMs - 1,
-                open: val,
-                high: val,
-                low: val,
-                close: val,
-                isClosed: false,
-              });
+              stopSimTicks();
+              applyPriceToAggBucket(rate, Date.now(), 1, false);
               callbacks.onStatusChange('live', 'Frankfurter Delayed FX', 'snapshot_poll');
-              return;
+              succeeded = true;
             }
           }
         }
@@ -1233,11 +1714,23 @@ export function subscribeLiveMarketStream(
     } catch {
       // Ignore single poll failure
     }
+
+    if (succeeded) {
+      restFailCount = 0;
+    } else {
+      restFailCount += 1;
+      if (
+        (typeof navigator !== 'undefined' && navigator.onLine === false) ||
+        (!wsHasOpened && restFailCount >= 2)
+      ) {
+        startSimTicks('Sim Feed (Offline Backup)');
+      }
+    }
   };
 
   const startRestPolling = () => {
     if (pollTimer !== null || disposed) return;
-    pollTimer = window.setInterval(pollRestSpot, 3500);
+    pollTimer = window.setInterval(pollRestSpot, subMin ? 1400 : 3500);
   };
 
   const stopRestPolling = () => {
@@ -1250,7 +1743,14 @@ export function subscribeLiveMarketStream(
   const connectBinanceWs = () => {
     const sym = pair.binanceFuturesSymbol ?? pair.binanceSymbol;
     if (disposed || !sym) return;
-    const stream = `${sym.toLowerCase()}@kline_${timeframe}`;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      startSimTicks('Sim Feed (Offline Backup)');
+      reconnectTimer = window.setTimeout(connectBinanceWs, 6000);
+      return;
+    }
+    const stream = subMin
+      ? `${sym.toLowerCase()}@aggTrade`
+      : `${sym.toLowerCase()}@kline_${timeframe}`;
     const wsBases = pair.binanceFuturesSymbol
       ? [
           'wss://fstream.binance.com/ws',
@@ -1263,26 +1763,75 @@ export function subscribeLiveMarketStream(
         ];
     const currentUrl = `${wsBases[wsIndex % wsBases.length]}/${stream}`;
 
+    if (wsWatchdogTimer !== null) window.clearTimeout(wsWatchdogTimer);
+    wsWatchdogTimer = window.setTimeout(() => {
+      if (!disposed && !wsHasOpened) {
+        pollRestSpot();
+        startRestPolling();
+      }
+    }, 3200);
+
     try {
       ws = new WebSocket(currentUrl);
 
       ws.onopen = () => {
         if (disposed) return;
+        wsHasOpened = true;
+        restFailCount = 0;
+        if (wsWatchdogTimer !== null) {
+          window.clearTimeout(wsWatchdogTimer);
+          wsWatchdogTimer = null;
+        }
+        const wasOfflineSim = simFallbackActive;
         stopRestPolling();
+        stopSimTicks();
+        if (wasOfflineSim) {
+          aggBucketCandle = null;
+        }
         callbacks.onStatusChange(
           'live',
-          currentUrl.includes('fstream')
+          subMin
+            ? `${currentUrl.includes('fstream') ? 'Binance Futures' : 'Binance'} ${timeframe} Live Ticks`
+            : currentUrl.includes('fstream')
             ? 'Binance Futures Live WS'
             : currentUrl.includes('vision')
             ? 'Binance Vision Live WS'
             : 'Binance Live WebSocket',
           'live_stream'
         );
+
+        // Keep sub-minute candle rollovers exact at 5s / 15s / 30s boundaries even during brief quiet ticks
+        if (subMin && aggRollTimer === null) {
+          aggRollTimer = window.setInterval(() => {
+            if (disposed || !aggBucketCandle) return;
+            const now = Date.now();
+            const bucketOpen = Math.floor(now / stepMs) * stepMs;
+            if (bucketOpen > aggBucketCandle.timeMs) {
+              applyPriceToAggBucket(aggBucketCandle.close, now, 0.05, false);
+            }
+          }, 500);
+        }
       };
 
       ws.onmessage = (event) => {
         if (disposed) return;
         try {
+          if (subMin) {
+            const msg = JSON.parse(event.data as string) as {
+              p?: string;
+              q?: string;
+              T?: number;
+              E?: number;
+              m?: boolean;
+            };
+            const p = msg.p ? parseFloat(msg.p) : NaN;
+            if (!Number.isFinite(p) || p <= 0) return;
+            const q = msg.q ? parseFloat(msg.q) : 0.25;
+            const tMs = msg.T ?? msg.E ?? Date.now();
+            applyPriceToAggBucket(p, tMs, Number.isFinite(q) ? q : 0.25, Boolean(msg.m));
+            return;
+          }
+
           const msg = JSON.parse(event.data as string) as {
             k?: {
               t: number;
@@ -1325,12 +1874,17 @@ export function subscribeLiveMarketStream(
         if (disposed) return;
         ws = null;
         wsIndex += 1;
-        callbacks.onStatusChange('reconnecting', 'Reconnecting Live Stream...', 'snapshot_poll');
+        if (!simFallbackActive) {
+          callbacks.onStatusChange('reconnecting', 'Reconnecting Live Stream...', 'snapshot_poll');
+        }
         startRestPolling();
-        reconnectTimer = window.setTimeout(connectBinanceWs, 3500);
+        if (!wsHasOpened && wsIndex >= 2) {
+          startSimTicks('Sim Feed (Offline Backup)');
+        }
+        reconnectTimer = window.setTimeout(connectBinanceWs, 4500);
       };
     } catch {
-      startRestPolling();
+      startSimTicks('Sim Feed (Offline Backup)');
     }
   };
 
@@ -1339,6 +1893,16 @@ export function subscribeLiveMarketStream(
   } else if (pair.fxBase && pair.fxQuote && pair.category === 'forex') {
     pollRestSpot();
     startRestPolling();
+    if (subMin) {
+      // Smooth local sub-minute bar transitions between FX polls so 5s/15s/30s candles roll live
+      simTimer = window.setInterval(() => {
+        if (disposed) return;
+        if (aggBucketCandle) {
+          simCandle = aggBucketCandle;
+        }
+        pushSimTick(true);
+      }, timeframe === '5s' ? 850 : 1200);
+    }
   } else {
     startSimTicks('Sim Feed (Practice)');
   }
@@ -1346,7 +1910,9 @@ export function subscribeLiveMarketStream(
   return () => {
     disposed = true;
     stopRestPolling();
-    if (simTimer !== null) window.clearInterval(simTimer);
+    stopSimTicks();
+    if (aggRollTimer !== null) window.clearInterval(aggRollTimer);
+    if (wsWatchdogTimer !== null) window.clearTimeout(wsWatchdogTimer);
     if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
     if (ws) {
       ws.onclose = null;

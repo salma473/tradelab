@@ -76,7 +76,7 @@ export const LAB_TIERS: LabTier[] = [
     name: 'Dual Monitors',
     badgeTitle: 'Dual Monitors (Level 3 Lab)',
     cost: 1200,
-    description: 'Side-by-side live chart & TradingView view so liquidity sweeps are easier to spot.',
+    description: 'Side-by-side multi-chart & Lightweight Candlestick view so liquidity sweeps are easier to spot.',
     perk: '+10% Study Bonus & faster FOMO cooldown',
   },
   {
@@ -1122,7 +1122,7 @@ export function buildMentorChatReply(
         ? 'Crypto'
         : pair.category === 'forex'
         ? 'Forex'
-        : pair.category === 'index'
+        : pair.category === 'index' || pair.category === 'nse' || pair.category === 'bse'
         ? 'Indices'
         : 'Gold';
     const matchingHigh = highImpact.find(
@@ -1683,6 +1683,16 @@ export function buildSetupTradePlan(params: {
 }
 
 function formatSimulatedNotional(pair: MarketPairConfig, volMultiple: number): string {
+  const isInr =
+    pair.currency === 'INR' ||
+    pair.category === 'nse' ||
+    pair.category === 'bse' ||
+    pair.category === 'mcx';
+  if (isInr) {
+    const baseCr = pair.category === 'mcx' ? 18.5 : 42.0;
+    const estCr = baseCr * Math.max(1.05, Math.min(4.2, volMultiple));
+    return `~₹${estCr.toFixed(1)}Cr Est.`;
+  }
   const baseMillions =
     pair.id === 'BTC/USDT' || pair.id === 'BTCUSDT.P'
       ? 16.5
@@ -1722,7 +1732,7 @@ export function detectInstitutionalFlowAlerts(params: {
   const bullOb = [...structure.orderBlocks].reverse().find((o) => o.kind === 'bullish') ?? null;
   const bearOb = [...structure.orderBlocks].reverse().find((o) => o.kind === 'bearish') ?? null;
   const candleStepMs =
-    candles.length >= 2 ? Math.max(60_000, candles[1].timeMs - candles[0].timeMs) : 15 * 60_000;
+    candles.length >= 2 ? Math.max(5_000, candles[1].timeMs - candles[0].timeMs) : 15 * 60_000;
   const matchWindowMs = candleStepMs * 1.1;
   const instSourceLabel =
     dataSourceMode === 'simulated'
@@ -1991,7 +2001,13 @@ export function getMarketSessionContext(
   let sessionName = 'New York Session';
   let overlapNote = 'Active US equity & crypto institutional flow; watch sharp NY sweeps.';
 
-  if (isWeekend && (pair.category === 'crypto' || pair.category === 'futures')) {
+  if (pair.category === 'nse' || pair.category === 'bse') {
+    sessionName = pair.category === 'nse' ? 'NSE India (Sim)' : 'BSE India (Sim)';
+    overlapNote = 'Practice Indian equities & index levels (09:15–15:30 IST hours · 0.05 tick precision).';
+  } else if (pair.category === 'mcx') {
+    sessionName = 'MCX Commodities (Sim)';
+    overlapNote = 'Practice MCX Gold, Silver, Crude Oil & Natural Gas (09:00–23:30 IST hours).';
+  } else if (isWeekend && (pair.category === 'crypto' || pair.category === 'futures')) {
     sessionName = 'Weekend Crypto 24/7';
     overlapNote = 'Traditional FX/stocks closed; thinner order books can trigger sudden stop-hunt wicks.';
   } else if (utcHour >= 0 && utcHour < 7) {
@@ -2541,11 +2557,11 @@ export const TRADER_STYLE_PROFILES: TraderStyleProfile[] = [
   },
   {
     id: 'scalper',
-    name: 'Scalper (1m / 5m)',
-    shortLabel: 'Scalper 1m/5m',
-    tagline: 'Fast Footprint & Delta imbalances · Tight SL/TP presets · FOMO guard',
-    recommendedTimeframes: ['1m', '5m'],
-    defaultTimeframe: '5m',
+    name: 'Scalper (5s–5m)',
+    shortLabel: 'Scalper 5s–5m',
+    tagline: 'Sub-minute & 1m/5m Footprint imbalances · Tight SL/TP · FOMO guard',
+    recommendedTimeframes: ['5s', '15s', '30s', '1m', '5m'],
+    defaultTimeframe: '1m',
     slPresetPct: 0.8,
     tp1PresetPct: 1.0,
     tp2PresetPct: 1.8,

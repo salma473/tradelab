@@ -2,7 +2,7 @@ export type AppViewTab = 'home' | 'markets' | 'chart' | 'signals' | 'compete' | 
 
 export type GameMode = 'academy' | 'news' | 'black_swan';
 
-export type ChartViewTab = 'smart' | 'tradingview';
+export type ChartViewTab = 'tradingview' | 'tradecharts' | 'smart';
 
 export type ChartStyle = 'candles' | 'line';
 
@@ -34,15 +34,40 @@ export type PairId =
   | 'WTI/USD'
   | 'US30'
   | 'NAS100'
-  | 'SPX500';
+  | 'SPX500'
+  | 'NIFTY 50'
+  | 'BANKNIFTY'
+  | 'RELIANCE'
+  | 'HDFCBANK'
+  | 'SENSEX'
+  | 'MCX GOLD'
+  | 'MCX SILVER'
+  | 'MCX CRUDEOIL'
+  | 'MCX NATURALGAS';
 
-export type PairCategory = 'crypto' | 'futures' | 'forex' | 'commodity' | 'index';
+export type PairCategory =
+  | 'crypto'
+  | 'futures'
+  | 'forex'
+  | 'commodity'
+  | 'index'
+  | 'nse'
+  | 'bse'
+  | 'mcx';
 
-export type WatchlistFilter = 'all' | 'crypto' | 'futures' | 'forex' | 'commodities' | 'indices';
+export type WatchlistFilter =
+  | 'all'
+  | 'crypto'
+  | 'futures'
+  | 'forex'
+  | 'nse_bse'
+  | 'mcx'
+  | 'commodities'
+  | 'indices';
 
 export type LeverageLevel = 1 | 3 | 5;
 
-export type Timeframe = '1m' | '5m' | '15m' | '1h' | '4h' | '1d';
+export type Timeframe = '5s' | '15s' | '30s' | '1m' | '5m' | '15m' | '1h' | '4h' | '1d';
 
 export type FeedStatus = 'connecting' | 'live' | 'reconnecting' | 'error';
 
@@ -57,6 +82,8 @@ export interface MarketPairConfig {
   category: PairCategory;
   decimals: number;
   priceStep: number;
+  tickSize?: number;
+  currency?: 'USD' | 'INR';
   binanceSymbol?: string;
   binanceFuturesSymbol?: string;
   tvSymbol: string;
@@ -635,5 +662,39 @@ export interface DailyDrawdownGuardState {
   currentDrawdownPct: number;
   currentDrawdownCoins: number;
   status: 'safe' | 'warning' | 'breached';
+}
+
+export type IndicatorType =
+  | 'ema'
+  | 'sma'
+  | 'rsi'
+  | 'macd'
+  | 'bollinger'
+  | 'vwap'
+  | 'supertrend'
+  | 'volume';
+
+export interface ChartIndicator {
+  id: string;
+  type: IndicatorType;
+  visible: boolean;
+  color: string;
+  secondaryColor?: string;
+  period?: number;
+  stdDev?: number;
+  fastPeriod?: number;
+  slowPeriod?: number;
+  signalPeriod?: number;
+  multiplier?: number;
+}
+
+export type ChartLayoutMode = 1 | 2 | 4 | 8;
+
+export interface ChartPaneConfig {
+  id: string;
+  pairId: PairId;
+  timeframe: Timeframe;
+  chartStyle: ChartStyle;
+  indicators: ChartIndicator[];
 }
 

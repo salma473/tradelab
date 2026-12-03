@@ -1,3 +1,4 @@
+// TradeLab Practice Workspace — deployment sync trigger
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
@@ -37,6 +38,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   SkipForward,
+  SlidersHorizontal,
   Target,
   TrendingDown,
   TrendingUp,
@@ -50,8 +52,11 @@ import {
 } from 'lucide-react';
 import { BadgeEmblem, LabTierIcon } from './components/BadgeEmblem';
 import { DrillsAndCompeteView } from './components/DrillsAndCompeteView';
+import { IndicatorManagerModal } from './components/IndicatorManagerModal';
 import { InstitutionalFlowPanel } from './components/InstitutionalFlowPanel';
+import { LightweightCandlestickChart } from './components/LightweightCandlestickChart';
 import { LiveSetupFeedPanel } from './components/LiveSetupFeedPanel';
+import { MultiChartPane } from './components/MultiChartPane';
 import { PriceChart } from './components/PriceChart';
 import { TesterFeedbackCard } from './components/TesterFeedbackCard';
 import { TradeJournalPanel } from './components/TradeJournalPanel';
@@ -101,6 +106,9 @@ import { soundFX } from './sound';
 import {
   AppViewTab,
   Candle,
+  ChartIndicator,
+  ChartLayoutMode,
+  ChartPaneConfig,
   ChartStyle,
   ChartViewTab,
   CompetitionChallengeId,
@@ -259,7 +267,7 @@ export default function App() {
   // Pair, Timeframe, View Tab & Live Feed state
   const [selectedPairId, setSelectedPairId] = useState<PairId>(defaultPairId);
   const [timeframe, setTimeframe] = useState<Timeframe>('15m');
-  const [chartViewTab, setChartViewTab] = useState<ChartViewTab>('smart');
+  const [chartViewTab, setChartViewTab] = useState<ChartViewTab>('tradecharts');
   const [feedStatus, setFeedStatus] = useState<FeedStatus>('connecting');
   const [feedFreshness, setFeedFreshness] = useState<DataFreshnessMode>('snapshot_poll');
   const [feedLastUpdatedMs, setFeedLastUpdatedMs] = useState<number>(() => Date.now());
@@ -286,7 +294,7 @@ export default function App() {
       id: 'mentor-welcome',
       sender: 'mentor',
       title: 'Live Setup Feed & Practice Guide',
-      text: 'Scanning all 28 markets for Structure, Funding Rates, and Large-Flow volume cues. Every card clearly shows whether its feed is Live Stream, Snapshot / Delayed, or Simulated.',
+      text: `Scanning all ${PAIR_LIST.length} markets (Crypto, NSE/BSE, MCX, Forex & Indices) for Structure, Funding Rates, and Large-Flow volume cues. Every card clearly shows whether its feed is Live Stream, Snapshot / Delayed, or Simulated.`,
       timestampMs: Date.now(),
       tone: 'info',
     },
@@ -309,6 +317,20 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<AppViewTab>('home');
   const [mode, setMode] = useState<GameMode>('academy');
   const [chartStyle, setChartStyle] = useState<ChartStyle>('candles');
+  const [chartLayout, setChartLayout] = useState<ChartLayoutMode>(1);
+  const [primaryIndicators, setPrimaryIndicators] = useState<ChartIndicator[]>([]);
+  const [multiPanes, setMultiPanes] = useState<ChartPaneConfig[]>([
+    { id: 'pane-1', pairId: 'BTC/USDT', timeframe: '15m', chartStyle: 'candles', indicators: [] },
+    { id: 'pane-2', pairId: 'ETH/USDT', timeframe: '5m', chartStyle: 'candles', indicators: [] },
+    { id: 'pane-3', pairId: 'SOL/USDT', timeframe: '5s', chartStyle: 'candles', indicators: [] },
+    { id: 'pane-4', pairId: 'NIFTY 50', timeframe: '5m', chartStyle: 'candles', indicators: [] },
+    { id: 'pane-5', pairId: 'BANKNIFTY', timeframe: '15s', chartStyle: 'candles', indicators: [] },
+    { id: 'pane-6', pairId: 'SENSEX', timeframe: '15m', chartStyle: 'candles', indicators: [] },
+    { id: 'pane-7', pairId: 'MCX GOLD', timeframe: '15m', chartStyle: 'candles', indicators: [] },
+    { id: 'pane-8', pairId: 'MCX CRUDEOIL', timeframe: '5m', chartStyle: 'candles', indicators: [] },
+  ]);
+  const [focusedPaneId, setFocusedPaneId] = useState<string>('pane-1');
+  const [indicatorModalTarget, setIndicatorModalTarget] = useState<'primary' | string | null>(null);
   const [showOverlays, setShowOverlays] = useState<boolean>(true);
   const [showHeatmap, setShowHeatmap] = useState<boolean>(true);
   const [showFootprint, setShowFootprint] = useState<boolean>(false);
@@ -1550,7 +1572,7 @@ export default function App() {
           setFeedStatus('error');
           setFeedSourceName('Live Feed Unavailable');
           setFeedError(
-            `Could not reach live market API for ${pairId}. Click Retry or switch to TradingView Live World Chart.`
+            `Could not reach live market API for ${pairId}. Click Retry or switch to TradingView.`
           );
         });
 
@@ -1924,20 +1946,19 @@ export default function App() {
     setPanOffset(0);
     setSelectedPairId(newPairId);
 
-    // Auto-hint TradingView tab if user selects traditional FX, Commodities, or Indices
+    // Auto-notify when switching to FX, Commodities, or Indices multi-day feed
     if (
       (MARKET_PAIRS[newPairId].category === 'forex' ||
         MARKET_PAIRS[newPairId].category === 'index' ||
         newPairId === 'WTI/USD' ||
         newPairId === 'XAG/USD') &&
-      !MARKET_PAIRS[newPairId].binanceSymbol &&
-      chartViewTab === 'smart'
+      !MARKET_PAIRS[newPairId].binanceSymbol
     ) {
       setActiveBanner({
         kind: 'info',
-        title: `Switched to ${newPairId} Multi-Day Feed`,
+        title: `Switched to ${newPairId} Practice Feed`,
         subtitle:
-          'Tip: You can also open the "TradingView Live World Chart" tab anytime for full external chart context.',
+          'All timeframes (5s–1D) and virtual Lab Coins Entry/SL/TP lines stay synced directly on your Lightweight & Smart charts.',
       });
     }
   };
@@ -1951,7 +1972,6 @@ export default function App() {
     setShowOverlays(true);
     setShowHeatmap(true);
     setPanOffset(0);
-    setChartViewTab('smart');
     setActiveTab('chart');
 
     const entryText = `${formatPairPrice(alert.entryZoneLow, pairCfg)}–${formatPairPrice(alert.entryZoneHigh, pairCfg)}`;
@@ -2162,11 +2182,12 @@ export default function App() {
     if (activeDrillIdRef.current !== null) {
       exitDrillToLiveMarket();
     }
+    if ((newTf === '5s' || newTf === '15s' || newTf === '30s') && chartViewTab === 'tradingview') {
+      setChartViewTab('tradecharts');
+    }
     sessionRef.current.timeframe = newTf;
     sessionRef.current.lastSweepMsg = null;
     sessionRef.current.lastBosMsg = null;
-    sessionRef.current.loadedSetupTicket = null;
-    setLoadedSetupTicket(null);
     setInspectedAlertSignal(null);
     setCandles([]);
     setPanOffset(0);
@@ -3316,8 +3337,8 @@ export default function App() {
       )}
       {/* Top Bar Contract (Desktop & Mobile Header) */}
       <header className="sticky top-0 z-30 border-b border-slate-800/90 bg-[#0D1321]/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-[1520px] items-center justify-between gap-4 px-4 sm:px-6 py-3">
-          <div className="flex items-center gap-6 lg:gap-8 min-w-0">
+        <div className="mx-auto flex max-w-[1560px] items-center justify-between gap-3 lg:gap-5 px-4 sm:px-6 py-3">
+          <div className="flex items-center gap-3 lg:gap-6 min-w-0 flex-1">
             <a
               href="#top"
               onClick={(e) => {
@@ -3364,7 +3385,7 @@ export default function App() {
 
             <nav
               aria-label="Primary sections"
-              className="hidden md:flex items-center gap-4 lg:gap-6 text-sm font-medium"
+              className="hidden md:flex items-center gap-3 lg:gap-5 text-xs lg:text-sm font-medium min-w-0 overflow-x-auto"
             >
               {(
                 [
@@ -3383,7 +3404,7 @@ export default function App() {
                     type="button"
                     onClick={() => setActiveTab(item.id)}
                     aria-current={isActive ? 'page' : undefined}
-                    className={`py-1.5 border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    className={`px-0.5 py-1.5 border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       isActive
                         ? 'border-emerald-400 text-white font-semibold'
                         : 'border-transparent text-slate-400 hover:text-slate-100'
@@ -3396,14 +3417,14 @@ export default function App() {
             </nav>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
-            <div className="hidden xl:flex items-center gap-3 rounded-lg border border-slate-800/90 bg-[#0B101B] px-3 py-1.5 font-mono text-xs tabular-nums">
-              <span className="text-slate-400 whitespace-nowrap">
+          <div className="flex items-center gap-3 whitespace-nowrap shrink-0">
+            <div className="hidden lg:flex items-center gap-3 rounded-lg border border-slate-800/90 bg-[#0B101B] px-3 py-1.5 font-mono text-xs tabular-nums whitespace-nowrap shrink-0">
+              <span className="text-slate-400 whitespace-nowrap shrink-0">
                 Lab:{' '}
                 <strong className="text-white">${formatMoney(totalEquity)}</strong>
               </span>
-              <span className="text-slate-700" aria-hidden="true">|</span>
-              <span className="text-slate-400 whitespace-nowrap">
+              <span className="text-slate-700 shrink-0" aria-hidden="true">|</span>
+              <span className="text-slate-400 whitespace-nowrap shrink-0">
                 Earned:{' '}
                 <strong className="text-emerald-400">${earnedCoins.toLocaleString('en-US')}</strong>
               </span>
@@ -3412,9 +3433,9 @@ export default function App() {
             <button
               type="button"
               onClick={handleFinishAndReview}
-              className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-3 sm:px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-3 sm:px-3.5 py-2 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span className="hidden sm:inline">Finish &amp; Mistake Detective</span>
               <span className="sm:hidden">Detective</span>
             </button>
@@ -3716,6 +3737,14 @@ export default function App() {
                         label: `Futures (${PAIR_LIST.filter((p) => p.category === 'futures').length})`,
                       },
                       {
+                        id: 'nse_bse',
+                        label: `NSE & BSE (${PAIR_LIST.filter((p) => p.category === 'nse' || p.category === 'bse').length})`,
+                      },
+                      {
+                        id: 'mcx',
+                        label: `MCX (${PAIR_LIST.filter((p) => p.category === 'mcx').length})`,
+                      },
+                      {
                         id: 'forex',
                         label: `Forex (${PAIR_LIST.filter((p) => p.category === 'forex').length})`,
                       },
@@ -3793,6 +3822,10 @@ export default function App() {
                       ? p.category === 'crypto'
                       : watchlistFilter === 'futures'
                       ? p.category === 'futures'
+                      : watchlistFilter === 'nse_bse'
+                      ? p.category === 'nse' || p.category === 'bse'
+                      : watchlistFilter === 'mcx'
+                      ? p.category === 'mcx'
                       : watchlistFilter === 'forex'
                       ? p.category === 'forex'
                       : watchlistFilter === 'commodities'
@@ -4261,8 +4294,122 @@ export default function App() {
               );
             })()}
 
-            {/* Focused 2-Column Trading Grid */}
+            {/* Focused 2-Column Trading Grid (plus Full-Width Multi-Chart Grid when layout > 1) */}
             <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start min-w-0">
+              {chartLayout > 1 && (() => {
+                const visiblePanes = multiPanes.slice(0, chartLayout);
+                const focusedPane =
+                  visiblePanes.find((p) => p.id === focusedPaneId) ?? visiblePanes[0];
+
+                return (
+                  <div className="lg:col-span-12 min-w-0 flex flex-col gap-3 rounded-xl border border-slate-800/90 bg-[#121A2B] p-3.5 sm:p-5">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 pb-3">
+                      <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-cyan-500/35 bg-cyan-500/10 text-cyan-300">
+                          <LayoutGrid className="h-4 w-4" aria-hidden="true" />
+                        </div>
+                        <div className="min-w-0">
+                          <h2 className="font-display text-sm sm:text-base font-bold text-white">
+                            TradeCharts Pro · {chartLayout === 8 ? '8 Charts (4×2 Grid)' : `${chartLayout} Charts`}
+                          </h2>
+                          <p className="text-[11px] text-slate-400">
+                            Independent live symbols, 5s–1D sub-minute candles &amp; unlimited indicators · Active Lab Coins lines stay synced below
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        {focusedPane && focusedPane.pairId !== selectedPairId && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              handleSelectPair(focusedPane.pairId);
+                              handleSelectTimeframe(focusedPane.timeframe);
+                            }}
+                            className="rounded-lg border border-emerald-500/45 bg-emerald-500/12 px-2.5 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20 cursor-pointer"
+                          >
+                            Load {focusedPane.pairId} into Order Ticket →
+                          </button>
+                        )}
+                        <div
+                          role="group"
+                          aria-label="Chart grid layout switcher"
+                          className="flex items-center rounded-lg border border-slate-800 bg-[#0B101B] p-1"
+                        >
+                          <span className="px-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                            Charts
+                          </span>
+                          {([1, 2, 4, 8] as const).map((cnt) => (
+                            <button
+                              key={cnt}
+                              type="button"
+                              onClick={() => setChartLayout(cnt)}
+                              className={`rounded-md px-2.5 py-1 font-mono text-xs font-bold transition-colors cursor-pointer ${
+                                chartLayout === cnt
+                                  ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/45'
+                                  : 'text-slate-400 hover:text-white border border-transparent'
+                              }`}
+                            >
+                              {cnt}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div
+                      className={`grid gap-3 ${
+                        chartLayout === 2
+                          ? 'grid-cols-1 lg:grid-cols-2'
+                          : chartLayout === 4
+                          ? 'grid-cols-1 md:grid-cols-2'
+                          : 'grid-cols-1 md:grid-cols-2 xl:grid-cols-4'
+                      }`}
+                    >
+                      {visiblePanes.map((pane, idx) => (
+                        <MultiChartPane
+                          key={pane.id}
+                          pane={pane}
+                          paneNumber={idx + 1}
+                          layoutMode={chartLayout}
+                          isFocused={focusedPane?.id === pane.id}
+                          activeTradePairId={selectedPairId}
+                          activeEntryPrice={entryPrice}
+                          activeStopLossEnabled={stopLossEnabled}
+                          activeStopLossPrice={stopLossPrice}
+                          activePendingLimit={pendingLimit}
+                          activeTradePlan={chartTradePlan}
+                          onFocusPane={(id) => setFocusedPaneId(id)}
+                          onChangePair={(id, pairId) =>
+                            setMultiPanes((prev) =>
+                              prev.map((p) => (p.id === id ? { ...p, pairId } : p))
+                            )
+                          }
+                          onChangeTimeframe={(id, tf) =>
+                            setMultiPanes((prev) =>
+                              prev.map((p) => (p.id === id ? { ...p, timeframe: tf } : p))
+                            )
+                          }
+                          onToggleStyle={(id) =>
+                            setMultiPanes((prev) =>
+                              prev.map((p) =>
+                                p.id === id
+                                  ? {
+                                      ...p,
+                                      chartStyle: p.chartStyle === 'candles' ? 'line' : 'candles',
+                                    }
+                                  : p
+                              )
+                            )
+                          }
+                          onOpenIndicators={(id) => setIndicatorModalTarget(id)}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
+
               {/* Left 8 Columns: Real-Time Chart, Visual Trade Plan & Confluence Scanner */}
               <div className="lg:col-span-8 min-w-0 flex flex-col rounded-xl border border-slate-800/90 bg-[#121A2B] p-3.5 sm:p-5">
                 {/* Pair Selector + Timeframe + Live Feed Source */}
@@ -4291,6 +4438,27 @@ export default function App() {
                           </option>
                         ))}
                       </optgroup>
+                      <optgroup label="NSE India · Equities &amp; Indices (Sim)">
+                        {PAIR_LIST.filter((p) => p.category === 'nse').map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.id} · {p.label}
+                          </option>
+                        ))}
+                      </optgroup>
+                      <optgroup label="BSE India · Sensex (Sim)">
+                        {PAIR_LIST.filter((p) => p.category === 'bse').map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.id} · {p.label}
+                          </option>
+                        ))}
+                      </optgroup>
+                      <optgroup label="MCX · Gold, Silver, Crude &amp; Gas (Sim)">
+                        {PAIR_LIST.filter((p) => p.category === 'mcx').map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.id} · {p.label}
+                          </option>
+                        ))}
+                      </optgroup>
                       <optgroup label="Forex · Majors &amp; Crosses">
                         {PAIR_LIST.filter((p) => p.category === 'forex').map((p) => (
                           <option key={p.id} value={p.id}>
@@ -4314,7 +4482,7 @@ export default function App() {
                       </optgroup>
                     </select>
 
-                    {/* Multi-Day Timeframe Selector (1m, 5m, 15m, 1H, 4H, 1D) */}
+                    {/* Sub-Minute & Multi-Day Timeframe Selector (5s, 15s, 30s, 1m, 5m, 15m, 1H, 4H, 1D) */}
                     <div className="flex flex-wrap items-center rounded-lg border border-slate-800 bg-[#0B101B] p-1 max-w-full">
                       {TIMEFRAME_OPTIONS.map((tfOpt) => (
                         <button
@@ -4533,59 +4701,75 @@ export default function App() {
                 {/* View Tabs & Chart Overlays */}
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3 min-w-0">
                   <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
-                    <div className="flex flex-wrap items-center rounded-lg border border-slate-800 bg-[#0B101B] p-1 max-w-full">
-                      <button
-                        type="button"
-                        onClick={() => setChartViewTab('smart')}
-                        className={`px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold rounded-md transition-colors cursor-pointer ${
-                          chartViewTab === 'smart'
-                            ? 'bg-emerald-500 text-slate-950'
-                            : 'text-slate-300 hover:text-white'
-                        }`}
-                      >
-                        Smart Money Live Chart
-                      </button>
+                    <div
+                      role="group"
+                      aria-label="Dual Chart Engine Switcher"
+                      className="flex flex-wrap items-center rounded-lg border border-slate-800 bg-[#0B101B] p-1 max-w-full"
+                    >
                       <button
                         type="button"
                         onClick={() => setChartViewTab('tradingview')}
-                        className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold rounded-md transition-colors cursor-pointer ${
+                        className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                           chartViewTab === 'tradingview'
                             ? 'bg-emerald-500 text-slate-950'
                             : 'text-slate-300 hover:text-white'
                         }`}
                       >
                         <Globe className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        TradingView Live World Chart
+                        TradingView
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setChartViewTab('tradecharts')}
+                        className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                          chartViewTab === 'tradecharts'
+                            ? 'bg-cyan-400 text-slate-950'
+                            : 'text-slate-300 hover:text-white'
+                        }`}
+                      >
+                        <CandlestickChart className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        TradeCharts Pro
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setChartViewTab('smart')}
+                        className={`px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                          chartViewTab === 'smart'
+                            ? 'bg-emerald-500 text-slate-950'
+                            : 'text-slate-300 hover:text-white'
+                        }`}
+                      >
+                        Smart Money
+                      </button>
+                    </div>
+
+                    <div className="flex items-center rounded-lg border border-slate-800 bg-[#0B101B] p-1">
+                      <button
+                        type="button"
+                        onClick={() => setChartStyle('candles')}
+                        className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                          chartStyle === 'candles'
+                            ? 'bg-slate-800 text-white'
+                            : 'text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        Candles
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setChartStyle('line')}
+                        className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                          chartStyle === 'line'
+                            ? 'bg-slate-800 text-white'
+                            : 'text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        Line
                       </button>
                     </div>
 
                     {chartViewTab === 'smart' && (
                       <>
-                        <div className="flex items-center rounded-lg border border-slate-800 bg-[#0B101B] p-1">
-                          <button
-                            type="button"
-                            onClick={() => setChartStyle('candles')}
-                            className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                              chartStyle === 'candles'
-                                ? 'bg-slate-800 text-white'
-                                : 'text-slate-400 hover:text-slate-200'
-                            }`}
-                          >
-                            Candles
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setChartStyle('line')}
-                            className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                              chartStyle === 'line'
-                                ? 'bg-slate-800 text-white'
-                                : 'text-slate-400 hover:text-slate-200'
-                            }`}
-                          >
-                            Line
-                          </button>
-                        </div>
-
                         <button
                           type="button"
                           onClick={() => setShowOverlays((v) => !v)}
@@ -4724,6 +4908,55 @@ export default function App() {
                         </div>
                       </>
                     )}
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (chartViewTab === 'tradingview') {
+                          setChartViewTab('tradecharts');
+                        }
+                        setIndicatorModalTarget('primary');
+                      }}
+                      title="Add unlimited EMA, SMA, RSI, MACD, Bollinger Bands, VWAP, Supertrend & Volume"
+                      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        primaryIndicators.length > 0
+                          ? 'border-cyan-500/45 bg-cyan-500/12 text-cyan-300'
+                          : 'border-slate-800 bg-[#0B101B] text-slate-300 hover:border-cyan-500/40 hover:text-cyan-200'
+                      }`}
+                    >
+                      <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                      Indicators ({primaryIndicators.length})
+                    </button>
+
+                    <div
+                      role="group"
+                      aria-label="Chart grid layout switcher"
+                      className="flex items-center rounded-lg border border-slate-800 bg-[#0B101B] p-0.5"
+                    >
+                      <span className="px-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                        Grid
+                      </span>
+                      {([1, 2, 4, 8] as const).map((cnt) => (
+                        <button
+                          key={cnt}
+                          type="button"
+                          title={`Switch to ${cnt}-chart layout`}
+                          onClick={() => {
+                            if (cnt > 1 && chartViewTab === 'tradingview') {
+                              setChartViewTab('tradecharts');
+                            }
+                            setChartLayout(cnt);
+                          }}
+                          className={`rounded-md px-2 py-1 font-mono text-[11px] font-bold transition-colors cursor-pointer ${
+                            chartLayout === cnt
+                              ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40'
+                              : 'text-slate-400 hover:text-white border border-transparent'
+                          }`}
+                        >
+                          {cnt}
+                        </button>
+                      ))}
+                    </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
@@ -4819,93 +5052,118 @@ export default function App() {
                   </div>
                 )}
 
-                {/* Spacious Chart Viewport */}
-                <div className="relative min-h-[440px] lg:min-h-[500px] rounded-lg border border-slate-800/80 bg-[#0B101B] p-2">
-                  {chartViewTab === 'tradingview' ? (
-                    <TradingViewChart
-                      tvSymbol={selectedPair.tvSymbol}
-                      pairLabel={selectedPairId}
-                      timeframe={timeframe}
-                    />
-                  ) : feedError ? (
-                    <div className="flex h-full min-h-[420px] flex-col items-center justify-center p-6 text-center">
-                      <AlertTriangle className="h-8 w-8 text-amber-400 mb-3" aria-hidden="true" />
-                      <p className="font-display text-base font-bold text-white">{feedError}</p>
-                      <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
-                        <button
-                          type="button"
-                          onClick={() => connectPairLiveFeed(selectedPairId, timeframe)}
-                          className="rounded-lg bg-emerald-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-emerald-400 cursor-pointer"
-                        >
-                          Retry Live Feed
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setChartViewTab('tradingview')}
-                          className="rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-700 cursor-pointer"
-                        >
-                          Open TradingView Live World Chart
-                        </button>
-                      </div>
+                {/* Spacious Chart Viewport (shown inline when Grid = 1; hidden when Multi-Chart Grid > 1 is active above) */}
+                {chartLayout === 1 && (
+                  <>
+                    <div className="relative min-h-[440px] lg:min-h-[500px] rounded-lg border border-slate-800/80 bg-[#0B101B] p-2">
+                      {chartViewTab === 'tradingview' ? (
+                        <TradingViewChart
+                          tvSymbol={selectedPair.tvSymbol}
+                          pairLabel={selectedPairId}
+                          timeframe={timeframe}
+                        />
+                      ) : feedError ? (
+                        <div className="flex h-full min-h-[420px] flex-col items-center justify-center p-6 text-center">
+                          <AlertTriangle className="h-8 w-8 text-amber-400 mb-3" aria-hidden="true" />
+                          <p className="font-display text-base font-bold text-white">{feedError}</p>
+                          <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+                            <button
+                              type="button"
+                              onClick={() => connectPairLiveFeed(selectedPairId, timeframe)}
+                              className="rounded-lg bg-emerald-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-emerald-400 cursor-pointer"
+                            >
+                              Retry Live Feed
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setChartViewTab('tradingview')}
+                              className="rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-700 cursor-pointer"
+                            >
+                              Open TradingView Chart
+                            </button>
+                          </div>
+                        </div>
+                      ) : chartViewTab === 'tradecharts' ? (
+                        <LightweightCandlestickChart
+                          pair={selectedPair}
+                          timeframe={timeframe}
+                          chartStyle={chartStyle}
+                          candles={candles}
+                          markers={[...tradeMarkers, ...structure.sweepMarkers]}
+                          currentPrice={currentPrice}
+                          entryPrice={entryPrice}
+                          stopLossEnabled={stopLossEnabled}
+                          stopLossPrice={stopLossPrice}
+                          pendingLimit={pendingLimit}
+                          activeTradePlan={chartTradePlan}
+                          highlightedLevel={highlightedLevel}
+                          indicators={primaryIndicators}
+                          feedFreshness={activeDrillId !== null ? 'simulated' : feedFreshness}
+                          feedSourceName={activeDrillId !== null ? 'Scenario Drill Replay' : feedSourceName}
+                        />
+                      ) : (
+                        <PriceChart
+                          pair={selectedPair}
+                          timeframe={timeframe}
+                          chartStyle={chartStyle}
+                          candles={candles}
+                          markers={[...tradeMarkers, ...structure.sweepMarkers]}
+                          swings={structure.swings}
+                          resistanceZone={structure.resistanceZone}
+                          liquidityZones={structure.liquidityZones}
+                          bosEvents={structure.bosEvents}
+                          orderBlocks={structure.orderBlocks}
+                          pendingLimit={pendingLimit}
+                          currentPrice={currentPrice}
+                          entryPrice={entryPrice}
+                          stopLossEnabled={stopLossEnabled}
+                          stopLossPrice={stopLossPrice}
+                          isLiveConnected={feedStatus === 'live'}
+                          showOverlays={showOverlays}
+                          showHeatmap={showHeatmap}
+                          showFootprint={showFootprint}
+                          heatmapBands={orderflow.heatmapBands}
+                          footprints={orderflow.footprints}
+                          whaleEvents={orderflow.whaleEvents}
+                          activeTradePlan={chartTradePlan}
+                          highlightedLevel={highlightedLevel}
+                          indicators={primaryIndicators}
+                          visibleCount={visibleCount}
+                          panOffset={panOffset}
+                          onViewChange={(nextVis, nextPan) => {
+                            setVisibleCount(nextVis);
+                            setPanOffset(nextPan);
+                          }}
+                        />
+                      )}
                     </div>
-                  ) : (
-                    <PriceChart
-                      pair={selectedPair}
-                      timeframe={timeframe}
-                      chartStyle={chartStyle}
-                      candles={candles}
-                      markers={[...tradeMarkers, ...structure.sweepMarkers]}
-                      swings={structure.swings}
-                      resistanceZone={structure.resistanceZone}
-                      liquidityZones={structure.liquidityZones}
-                      bosEvents={structure.bosEvents}
-                      orderBlocks={structure.orderBlocks}
-                      pendingLimit={pendingLimit}
-                      currentPrice={currentPrice}
-                      entryPrice={entryPrice}
-                      stopLossEnabled={stopLossEnabled}
-                      stopLossPrice={stopLossPrice}
-                      isLiveConnected={feedStatus === 'live'}
-                      showOverlays={showOverlays}
-                      showHeatmap={showHeatmap}
-                      showFootprint={showFootprint}
-                      heatmapBands={orderflow.heatmapBands}
-                      footprints={orderflow.footprints}
-                      whaleEvents={orderflow.whaleEvents}
-                      activeTradePlan={chartTradePlan}
-                      highlightedLevel={highlightedLevel}
-                      visibleCount={visibleCount}
-                      panOffset={panOffset}
-                      onViewChange={(nextVis, nextPan) => {
-                        setVisibleCount(nextVis);
-                        setPanOffset(nextPan);
-                      }}
-                    />
-                  )}
-                </div>
 
-                {chartViewTab === 'smart' && candles.length > 0 && (
-                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
-                    <span>
-                      Drag left/right on chart to inspect past days · Scroll wheel to zoom ({visibleCount} of {candles.length} candles visible)
-                    </span>
-                    {showFootprint ? (
-                      <span className="font-mono tabular-nums text-slate-300">
-                        Candle Δ:{' '}
-                        <span className={orderflow.latestDelta >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
-                          {orderflow.latestDelta >= 0 ? '+' : ''}
-                          {Math.round(orderflow.latestDelta)}
+                    {chartViewTab !== 'tradingview' && candles.length > 0 && (
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+                        <span>
+                          {chartViewTab === 'tradecharts'
+                            ? `Drag to pan · Scroll to zoom · TradeCharts Pro ${timeframe} live candles synced with Binance WS & virtual Lab Coins (${candles.length} bars)`
+                            : `Drag left/right on chart to inspect past bars · Scroll wheel to zoom (${visibleCount} of ${candles.length} candles visible)`}
                         </span>
-                        {' · '}40-Bar Δ:{' '}
-                        <span className={orderflow.cumulativeDelta >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
-                          {orderflow.cumulativeDelta >= 0 ? '+' : ''}
-                          {Math.round(orderflow.cumulativeDelta)}
-                        </span>
-                      </span>
-                    ) : (
-                      <span>Hover candles for OHLC &amp; exact timestamp</span>
+                        {showFootprint ? (
+                          <span className="font-mono tabular-nums text-slate-300">
+                            Candle Δ:{' '}
+                            <span className={orderflow.latestDelta >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
+                              {orderflow.latestDelta >= 0 ? '+' : ''}
+                              {Math.round(orderflow.latestDelta)}
+                            </span>
+                            {' · '}40-Bar Δ:{' '}
+                            <span className={orderflow.cumulativeDelta >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
+                              {orderflow.cumulativeDelta >= 0 ? '+' : ''}
+                              {Math.round(orderflow.cumulativeDelta)}
+                            </span>
+                          </span>
+                        ) : (
+                          <span>Hover candles for OHLC &amp; exact timestamp</span>
+                        )}
+                      </div>
                     )}
-                  </div>
+                  </>
                 )}
 
                 {/* Visual Entry, Safety SL, TP1 & TP2 Setup Plan */}
@@ -6294,7 +6552,9 @@ export default function App() {
                           ? 'Crypto'
                           : selectedPair.category === 'forex'
                           ? 'Forex'
-                          : selectedPair.category === 'index'
+                          : selectedPair.category === 'index' ||
+                            selectedPair.category === 'nse' ||
+                            selectedPair.category === 'bse'
                           ? 'Indices'
                           : 'Gold';
                       const filteredNews =
@@ -6809,9 +7069,9 @@ export default function App() {
                 signals a rhythm shift, and an Order Block (OB) is a zone where price may revisit.
               </p>
               <p>
-                <strong className="text-white">4. TradingView, Limit Buy &amp; Stop-Loss:</strong>{' '}
-                Switch to the TradingView Live World Chart tab for Forex/Gold anytime, use Limit Buy
-                to enter on dips, and keep Safety Stop-Loss (-5%) ON!
+                <strong className="text-white">4. TradingView, TradeCharts Pro &amp; Stop-Loss:</strong>{' '}
+                Switch cleanly between TradingView and TradeCharts Pro (with live 5s, 15s, 30s intervals,
+                8-chart grids, and unlimited indicators), use Limit Buy to enter on dips, and keep Safety Stop-Loss (-5%) ON!
               </p>
             </div>
 
@@ -7219,6 +7479,42 @@ export default function App() {
           </div>
         </div>
       )}
+
+      {/* Unlimited Technical Indicators Modal (Primary Chart or any Multi-Chart Pane) */}
+      {(() => {
+        if (indicatorModalTarget === null) return null;
+        const isPrimary = indicatorModalTarget === 'primary';
+        const paneIdx = isPrimary
+          ? -1
+          : multiPanes.findIndex((p) => p.id === indicatorModalTarget);
+        const targetPane = paneIdx >= 0 ? multiPanes[paneIdx] : null;
+        if (!isPrimary && !targetPane) return null;
+
+        const title = isPrimary
+          ? `${selectedPairId} (${timeframe})`
+          : `#${paneIdx + 1} ${targetPane!.pairId} (${targetPane!.timeframe})`;
+        const activeList = isPrimary ? primaryIndicators : targetPane!.indicators;
+
+        return (
+          <IndicatorManagerModal
+            isOpen={true}
+            chartTitle={title}
+            indicators={activeList}
+            onChangeIndicators={(next) => {
+              if (isPrimary) {
+                setPrimaryIndicators(next);
+              } else if (targetPane) {
+                setMultiPanes((prev) =>
+                  prev.map((p) =>
+                    p.id === targetPane.id ? { ...p, indicators: next } : p
+                  )
+                );
+              }
+            }}
+            onClose={() => setIndicatorModalTarget(null)}
+          />
+        );
+      })()}
     </div>
   );
 }
